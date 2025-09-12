@@ -1,10 +1,11 @@
 module github.com/mlange-42/xkcd
 
-go 1.24
+go 1.24.0
 
 require (
 	github.com/alecthomas/kong v1.12.1
 	github.com/sarumaj/go-wallpaper v1.0.3
+	golang.org/x/image v0.31.0
 )
 
 require (
