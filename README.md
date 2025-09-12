@@ -11,7 +11,7 @@ go install github.com/mlange-42/xkcd
 Get full CLI help:
 
 ```
-xkcd -h
+xkcd --help
 ```
 
 ### Examples
@@ -19,5 +19,5 @@ xkcd -h
 Set your desktop background to today's comic, with inverted colors:
 
 ```
-xkcd wallpaper today invert
+xkcd --wallpaper --today --invert
 ```

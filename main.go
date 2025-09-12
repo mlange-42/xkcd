@@ -15,19 +15,19 @@ import (
 	"slices"
 	"strings"
 
-	wallpaper "github.com/sarumaj/go-wallpaper"
+	"github.com/alecthomas/kong"
+	"github.com/sarumaj/go-wallpaper"
 )
 
 var apiRequestID = "https://xkcd.com/%d/info.0.json"
 var apiRequestToday = "https://xkcd.com/info.0.json"
 
-// Config holds the command-line configuration options.
-type Config struct {
-	Help      bool
-	Random    bool
-	Invert    bool
-	Wallpaper bool
-	Open      bool
+type cli struct {
+	Today     bool `help:"Fetch today's comic." short:"t"`
+	Random    bool `help:"Fetch a random comic (default)." short:"r"`
+	Open      bool `help:"Open the comic image with the default image viewer (default if -w is not set)." short:"o"`
+	Wallpaper bool `help:"Set the comic as the desktop wallpaper." short:"w"`
+	Invert    bool `help:"Invert the colors of the comic image." short:"i"`
 }
 
 // APIResponse represents the structure of the JSON response from the XKCD API.
@@ -46,18 +46,13 @@ type APIResponse struct {
 }
 
 func main() {
-	conf := parseArgs()
-
-	if conf.Help {
-		printHelp()
-		return
-	}
+	cli := parseArgs()
 
 	var comic *APIResponse
 	var comicID int
 	var err error
 
-	if conf.Random {
+	if cli.Random {
 		comic, comicID, err = fetchRandom()
 	} else {
 		comic, comicID, err = fetchToday()
@@ -67,18 +62,18 @@ func main() {
 		return
 	}
 
-	filePath, err := downloadImage(comic.Img, conf.Invert)
+	filePath, err := downloadImage(comic.Img, cli.Invert)
 	if err != nil {
 		fmt.Printf("Error downloading image (ID: %d): %v\n", comicID, err)
 		return
 	}
 
-	if conf.Open {
+	if cli.Open {
 		if err = openImage(filePath); err != nil {
 			fmt.Printf("Error opening image (ID: %d): %v\n", comicID, err)
 		}
 	}
-	if conf.Wallpaper {
+	if cli.Wallpaper {
 		if err = wallpaper.SetMode(wallpaper.Center); err != nil {
 			fmt.Printf("Error setting wallpaper mode (ID: %d): %v\n", comicID, err)
 			return
@@ -90,61 +85,25 @@ func main() {
 	}
 }
 
-func parseArgs() *Config {
-	args := os.Args[1:]
-	conf := Config{}
+func parseArgs() *cli {
+	var cli cli
+	_ = kong.Parse(&cli,
+		kong.Name("xkcd"),
+		kong.Description("xkcd viewer and wallpaper changer."),
+		kong.UsageOnError(),
+		kong.ConfigureHelp(kong.HelpOptions{
+			Compact: true,
+			Summary: true,
+		}))
 
-	if sliceContains(args, "h", "help") {
-		conf.Help = true
+	if !cli.Open && !cli.Wallpaper {
+		cli.Open = true
+	}
+	if !cli.Today && !cli.Random {
+		cli.Random = true
 	}
 
-	if sliceContains(args, "-h", "--help") {
-		conf.Help = true
-	}
-
-	if sliceContains(args, "r", "random") {
-		conf.Random = true
-	}
-
-	if sliceContains(args, "t", "today") {
-		conf.Random = false
-	} else {
-		conf.Random = true
-	}
-
-	if sliceContains(args, "i", "invert") {
-		conf.Invert = true
-	}
-
-	if sliceContains(args, "w", "wallpaper") {
-		conf.Wallpaper = true
-	}
-
-	if sliceContains(args, "o", "open") {
-		conf.Open = true
-	}
-
-	if !conf.Wallpaper {
-		conf.Open = true
-	}
-
-	return &conf
-}
-
-func printHelp() {
-	helpText := `Usage: xkcd [options]
-
-Leading hyphen (-) or double hyphen (--) of options can be omitted.
-
-Options:
-  -h, --help       Show this help message and exit
-  -r, --random     Fetch a random comic (default)
-  -t, --today      Fetch today's comic
-  -i, --invert     Invert the colors of the comic image
-  -w, --wallpaper  Set the comic as the desktop wallpaper
-  -o, --open       Open the comic image with the default image viewer (default if -w is not set)
-	`
-	fmt.Print(helpText)
+	return &cli
 }
 
 func sliceContains(sl []string, short string, long string) bool {

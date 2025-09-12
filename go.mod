@@ -2,7 +2,10 @@ module github.com/mlange-42/xkcd
 
 go 1.24
 
-require github.com/sarumaj/go-wallpaper v1.0.3
+require (
+	github.com/alecthomas/kong v1.12.1
+	github.com/sarumaj/go-wallpaper v1.0.3
+)
 
 require (
 	github.com/davecgh/go-spew v1.1.1 // indirect
