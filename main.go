@@ -29,7 +29,7 @@ type cli struct {
 	Open      bool `help:"Open with the default viewer (default if -w is not set)." short:"o"`
 	Wallpaper bool `help:"Set the comic as the desktop wallpaper." short:"w"`
 	Invert    bool `help:"Invert the colors of the comic image." short:"i"`
-	Scale     int  `help:"Scale factor for the image in percent." short:"s" default:"100"`
+	Scale     int  `help:"Scale factor for the image in percent." short:"S" default:"100"`
 	MaxWidth  int  `help:"Maximum width of the image in pixels." short:"W" default:"0"`
 	MaxHeight int  `help:"Maximum height of the image in pixels." short:"H" default:"0"`
 }
