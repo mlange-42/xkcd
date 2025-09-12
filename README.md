@@ -1,1 +1,23 @@
-# xkcd
+# [xkcd](https://xkcd.com) viewer and wallpaper changer
+
+## Installation
+
+```
+go install github.com/mlange-42/xkcd
+```
+
+## Usage
+
+Get full CLI help:
+
+```
+xkcd -h
+```
+
+### Examples
+
+Set your desktop background to today's comic, with inverted colors:
+
+```
+xkcd wallpaper today invert
+```
