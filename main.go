@@ -29,7 +29,7 @@ type cli struct {
 	Open      bool `help:"Open with the default viewer (default if -w is not set)." short:"o"`
 	Wallpaper bool `help:"Set the comic as the desktop wallpaper." short:"w"`
 	Invert    bool `help:"Invert the colors of the comic image." short:"i"`
-	Scale     int  `help:"Scale factor for the image in %." short:"s" default:"100"`
+	Scale     int  `help:"Scale factor for the image in percent." short:"s" default:"100"`
 	MaxWidth  int  `help:"Maximum width of the image in pixels." short:"W" default:"0"`
 	MaxHeight int  `help:"Maximum height of the image in pixels." short:"H" default:"0"`
 }
@@ -96,7 +96,12 @@ func parseArgs() *cli {
 	var cli cli
 	_ = kong.Parse(&cli,
 		kong.Name("xkcd"),
-		kong.Description("xkcd viewer and wallpaper changer."),
+		kong.Description(`xkcd viewer and wallpaper changer.
+Fetches comics from the xkcd webcomic series and either opens them with the default image viewer or sets them as the desktop wallpaper.
+
+Recommended command to add to system startup:
+
+xkcd --wallpaper --today --invert -s 150 -W 1600 -H 900`),
 		kong.UsageOnError(),
 		kong.ConfigureHelp(kong.HelpOptions{
 			Compact: true,
