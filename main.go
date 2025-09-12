@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	_ "image/jpeg"
 	"image/png"
 	"log"
 	"math/rand/v2"
@@ -12,26 +13,29 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
-	"slices"
-	"strings"
 
 	"github.com/alecthomas/kong"
 	"github.com/sarumaj/go-wallpaper"
+	"golang.org/x/image/draw"
 )
 
 var apiRequestID = "https://xkcd.com/%d/info.0.json"
 var apiRequestToday = "https://xkcd.com/info.0.json"
 
 type cli struct {
-	Today     bool `help:"Fetch today's comic." short:"t"`
-	Random    bool `help:"Fetch a random comic (default)." short:"r"`
-	Open      bool `help:"Open the comic image with the default image viewer (default if -w is not set)." short:"o"`
+	Today     bool `help:"Fetch today's comic." short:"t" xor:"source"`
+	Random    bool `help:"Fetch a random comic (default if -t and -c are not set)." short:"r" xor:"source"`
+	Comic     int  `help:"Fetch a specific comic by ID." short:"c" xor:"source"`
+	Open      bool `help:"Open with the default viewer (default if -w is not set)." short:"o"`
 	Wallpaper bool `help:"Set the comic as the desktop wallpaper." short:"w"`
 	Invert    bool `help:"Invert the colors of the comic image." short:"i"`
+	Scale     int  `help:"Scale factor for the image in percent." short:"s" default:"100"`
+	MaxWidth  int  `help:"Maximum width of the image in pixels." short:"W" default:"0"`
+	MaxHeight int  `help:"Maximum height of the image in pixels." short:"H" default:"0"`
 }
 
-// APIResponse represents the structure of the JSON response from the XKCD API.
-type APIResponse struct {
+// apiResponse represents the structure of the JSON response from the XKCD API.
+type apiResponse struct {
 	Num        int    `json:"num"`
 	Year       string `json:"year"`
 	Month      string `json:"month"`
@@ -48,11 +52,13 @@ type APIResponse struct {
 func main() {
 	cli := parseArgs()
 
-	var comic *APIResponse
+	var comic *apiResponse
 	var comicID int
 	var err error
 
-	if cli.Random {
+	if cli.Comic != 0 {
+		comic, comicID, err = fetchComic(cli.Comic)
+	} else if cli.Random {
 		comic, comicID, err = fetchRandom()
 	} else {
 		comic, comicID, err = fetchToday()
@@ -61,8 +67,9 @@ func main() {
 		fmt.Printf("Error fetching comic (ID: %d): %v\n", comicID, err)
 		return
 	}
+	fmt.Printf("Fetched comic #%d: %s\n", comicID, comic.Title)
 
-	filePath, err := downloadImage(comic.Img, cli.Invert)
+	filePath, err := downloadImage(comic.Img, cli)
 	if err != nil {
 		fmt.Printf("Error downloading image (ID: %d): %v\n", comicID, err)
 		return
@@ -89,7 +96,12 @@ func parseArgs() *cli {
 	var cli cli
 	_ = kong.Parse(&cli,
 		kong.Name("xkcd"),
-		kong.Description("xkcd viewer and wallpaper changer."),
+		kong.Description(`xkcd viewer and wallpaper changer.
+Fetches comics from the xkcd webcomic series and either opens them with the default image viewer or sets them as the desktop wallpaper.
+
+Recommended command to add to system startup:
+
+xkcd --wallpaper --today --invert -s 150 -W 1600 -H 900`),
 		kong.UsageOnError(),
 		kong.ConfigureHelp(kong.HelpOptions{
 			Compact: true,
@@ -99,25 +111,18 @@ func parseArgs() *cli {
 	if !cli.Open && !cli.Wallpaper {
 		cli.Open = true
 	}
-	if !cli.Today && !cli.Random {
+	if !cli.Today && !cli.Random && cli.Comic == 0 {
 		cli.Random = true
 	}
 
 	return &cli
 }
 
-func sliceContains(sl []string, short string, long string) bool {
-	return slices.ContainsFunc(sl, func(s string) bool {
-		lower := strings.ToLower(s)
-		return lower == short || lower == long || lower == "-"+short || lower == "--"+long
-	})
-}
-
-func fetchToday() (*APIResponse, int, error) {
+func fetchToday() (*apiResponse, int, error) {
 	return fetchComic()
 }
 
-func fetchRandom() (*APIResponse, int, error) {
+func fetchRandom() (*apiResponse, int, error) {
 	today, _, err := fetchToday()
 	if err != nil {
 		log.Fatal(err)
@@ -127,7 +132,7 @@ func fetchRandom() (*APIResponse, int, error) {
 	return fetchComic(randID)
 }
 
-func fetchComic(num ...int) (*APIResponse, int, error) {
+func fetchComic(num ...int) (*apiResponse, int, error) {
 	var url string
 	if len(num) == 0 {
 		url = apiRequestToday
@@ -142,22 +147,21 @@ func fetchComic(num ...int) (*APIResponse, int, error) {
 	}
 	defer resp.Body.Close()
 
-	// Step 2: Check for HTTP status code
 	if resp.StatusCode == http.StatusNotFound {
 		return nil, num[0], fmt.Errorf("Error 404: resource not found")
 	} else if resp.StatusCode != http.StatusOK {
 		return nil, num[0], fmt.Errorf("HTTP request failed with status code %d", resp.StatusCode)
 	}
 
-	var data APIResponse
+	var data apiResponse
 	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
 		return nil, num[0], err
 	}
 
-	return &data, num[0], nil
+	return &data, data.Num, nil
 }
 
-func downloadImage(url string, invert bool) (string, error) {
+func downloadImage(url string, cli *cli) (string, error) {
 	resp, err := http.Get(url)
 	if err != nil {
 		return "", err
@@ -168,12 +172,30 @@ func downloadImage(url string, invert bool) (string, error) {
 		return "", fmt.Errorf("failed to download image: status code %d", resp.StatusCode)
 	}
 
-	img, err := png.Decode(resp.Body)
+	img, _, err := image.Decode(resp.Body)
 	if err != nil {
 		panic(err)
 	}
 
-	if invert {
+	scale := cli.Scale
+	newHeight := img.Bounds().Dy() * scale / 100
+	if newHeight > cli.MaxHeight && cli.MaxHeight > 0 {
+		scale = cli.MaxHeight * 100 / img.Bounds().Dy()
+	}
+	newWidth := img.Bounds().Dx() * scale / 100
+	if newWidth > cli.MaxWidth && cli.MaxWidth > 0 {
+		scale = cli.MaxWidth * 100 / img.Bounds().Dx()
+	}
+
+	if scale != 100 {
+		newWidth := img.Bounds().Dx() * scale / 100
+		newHeight := img.Bounds().Dy() * scale / 100
+		newImg := image.NewRGBA(image.Rect(0, 0, newWidth, newHeight))
+		draw.CatmullRom.Scale(newImg, newImg.Bounds(), img, img.Bounds(), draw.Over, nil)
+		img = newImg
+	}
+
+	if cli.Invert {
 		img = invertImage(img)
 	}
 
