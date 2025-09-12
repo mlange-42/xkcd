@@ -1,5 +1,8 @@
 # [xkcd](https://xkcd.com) viewer and wallpaper changer
 
+Fetches comics from the xkcd webcomic series and either opens them
+with the default image viewer or sets them as the desktop wallpaper.
+
 ## Installation
 
 Pre-compiled binaries for Linux, Windows and MacOS are available in the
