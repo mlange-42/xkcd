@@ -3,7 +3,9 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"io"
+	"image"
+	"image/color"
+	"image/png"
 	"log"
 	"math/rand/v2"
 	"net/http"
@@ -21,7 +23,9 @@ var apiRequestToday = "https://xkcd.com/info.0.json"
 
 // Config holds the command-line configuration options.
 type Config struct {
+	Help      bool
 	Random    bool
+	Invert    bool
 	Wallpaper bool
 	Open      bool
 }
@@ -29,37 +33,43 @@ type Config struct {
 func main() {
 	conf := parseArgs()
 
-	var comic *APIResponse
-	var err error
-
-	if conf.Random {
-		comic, err = fetchRandom()
-	} else {
-		comic, err = fetchToday()
-	}
-	if err != nil {
-		fmt.Println("Error fetching comic:", err)
+	if conf.Help {
+		printHelp()
 		return
 	}
 
-	filePath, err := downloadImage(comic.Img)
+	var comic *APIResponse
+	var comicID int
+	var err error
+
+	if conf.Random {
+		comic, comicID, err = fetchRandom()
+	} else {
+		comic, comicID, err = fetchToday()
+	}
 	if err != nil {
-		fmt.Println("Error downloading image:", err)
+		fmt.Printf("Error fetching comic (ID: %d): %v\n", comicID, err)
+		return
+	}
+
+	filePath, err := downloadImage(comic.Img, conf.Invert)
+	if err != nil {
+		fmt.Printf("Error downloading image (ID: %d): %v\n", comicID, err)
 		return
 	}
 
 	if conf.Open {
 		if err = openImage(filePath); err != nil {
-			fmt.Println("Error opening image:", err)
+			fmt.Printf("Error opening image (ID: %d): %v\n", comicID, err)
 		}
 	}
 	if conf.Wallpaper {
 		if err = wallpaper.SetMode(wallpaper.Center); err != nil {
-			fmt.Println("Error setting wallpaper mode:", err)
+			fmt.Printf("Error setting wallpaper mode (ID: %d): %v\n", comicID, err)
 			return
 		}
 		if err = wallpaper.SetFromFile(filePath); err != nil {
-			fmt.Println("Error setting wallpaper:", err)
+			fmt.Printf("Error setting wallpaper (ID: %d): %v\n", comicID, err)
 			return
 		}
 	}
@@ -69,6 +79,14 @@ func parseArgs() *Config {
 	args := os.Args[1:]
 	conf := Config{}
 
+	if sliceContains(args, "h", "help") {
+		conf.Help = true
+	}
+
+	if sliceContains(args, "-h", "--help") {
+		conf.Help = true
+	}
+
 	if sliceContains(args, "r", "random") {
 		conf.Random = true
 	}
@@ -77,6 +95,10 @@ func parseArgs() *Config {
 		conf.Random = false
 	} else {
 		conf.Random = true
+	}
+
+	if sliceContains(args, "i", "invert") {
+		conf.Invert = true
 	}
 
 	if sliceContains(args, "w", "wallpaper") {
@@ -94,19 +116,35 @@ func parseArgs() *Config {
 	return &conf
 }
 
+func printHelp() {
+	helpText := `Usage: xkcd [options]
+
+Leading hyphen (-) or double hyphen (--) of options can be omitted.
+
+Options:
+  -h, --help       Show this help message and exit
+  -r, --random     Fetch a random comic (default)
+  -t, --today      Fetch today's comic
+  -i, --invert     Invert the colors of the comic image
+  -w, --wallpaper  Set the comic as the desktop wallpaper
+  -o, --open       Open the comic image with the default image viewer (default if -w is not set)
+	`
+	fmt.Print(helpText)
+}
+
 func sliceContains(sl []string, short string, long string) bool {
 	return slices.ContainsFunc(sl, func(s string) bool {
 		lower := strings.ToLower(s)
-		return lower == short || lower == long
+		return lower == short || lower == long || lower == "-"+short || lower == "--"+long
 	})
 }
 
-func fetchToday() (*APIResponse, error) {
+func fetchToday() (*APIResponse, int, error) {
 	return fetchComic()
 }
 
-func fetchRandom() (*APIResponse, error) {
-	today, err := fetchToday()
+func fetchRandom() (*APIResponse, int, error) {
+	today, _, err := fetchToday()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -115,36 +153,37 @@ func fetchRandom() (*APIResponse, error) {
 	return fetchComic(randID)
 }
 
-func fetchComic(num ...int) (*APIResponse, error) {
+func fetchComic(num ...int) (*APIResponse, int, error) {
 	var url string
 	if len(num) == 0 {
 		url = apiRequestToday
+		num = []int{-1}
 	} else {
 		url = fmt.Sprintf(apiRequestID, num[0])
 	}
 
 	resp, err := http.Get(url)
 	if err != nil {
-		return nil, err
+		return nil, num[0], err
 	}
 	defer resp.Body.Close()
 
 	// Step 2: Check for HTTP status code
 	if resp.StatusCode == http.StatusNotFound {
-		return nil, fmt.Errorf("Error 404: resource not found")
+		return nil, num[0], fmt.Errorf("Error 404: resource not found")
 	} else if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("HTTP request failed with status code %d", resp.StatusCode)
+		return nil, num[0], fmt.Errorf("HTTP request failed with status code %d", resp.StatusCode)
 	}
 
 	var data APIResponse
 	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
-		return nil, err
+		return nil, num[0], err
 	}
 
-	return &data, nil
+	return &data, num[0], nil
 }
 
-func downloadImage(url string) (string, error) {
+func downloadImage(url string, invert bool) (string, error) {
 	resp, err := http.Get(url)
 	if err != nil {
 		return "", err
@@ -155,18 +194,45 @@ func downloadImage(url string) (string, error) {
 		return "", fmt.Errorf("failed to download image: status code %d", resp.StatusCode)
 	}
 
+	img, err := png.Decode(resp.Body)
+	if err != nil {
+		panic(err)
+	}
+
+	if invert {
+		img = invertImage(img)
+	}
+
 	tmpFile, err := os.CreateTemp("", "*.png")
 	if err != nil {
 		return "", err
 	}
 	defer tmpFile.Close()
 
-	_, err = io.Copy(tmpFile, resp.Body)
+	err = png.Encode(tmpFile, img)
 	if err != nil {
 		return "", err
 	}
 
 	return tmpFile.Name(), nil
+}
+
+func invertImage(img image.Image) *image.RGBA {
+	bounds := img.Bounds()
+	inverted := image.NewRGBA(bounds)
+
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			r, g, b, a := img.At(x, y).RGBA()
+			inverted.Set(x, y, color.RGBA{
+				R: uint8(255 - r>>8),
+				G: uint8(255 - g>>8),
+				B: uint8(255 - b>>8),
+				A: uint8(a >> 8),
+			})
+		}
+	}
+	return inverted
 }
 
 func openImage(path string) error {
