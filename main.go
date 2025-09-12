@@ -34,8 +34,8 @@ type cli struct {
 	MaxHeight int  `help:"Maximum height of the image in pixels." short:"H" default:"0"`
 }
 
-// APIResponse represents the structure of the JSON response from the XKCD API.
-type APIResponse struct {
+// apiResponse represents the structure of the JSON response from the XKCD API.
+type apiResponse struct {
 	Num        int    `json:"num"`
 	Year       string `json:"year"`
 	Month      string `json:"month"`
@@ -52,7 +52,7 @@ type APIResponse struct {
 func main() {
 	cli := parseArgs()
 
-	var comic *APIResponse
+	var comic *apiResponse
 	var comicID int
 	var err error
 
@@ -118,11 +118,11 @@ xkcd --wallpaper --today --invert -s 150 -W 1600 -H 900`),
 	return &cli
 }
 
-func fetchToday() (*APIResponse, int, error) {
+func fetchToday() (*apiResponse, int, error) {
 	return fetchComic()
 }
 
-func fetchRandom() (*APIResponse, int, error) {
+func fetchRandom() (*apiResponse, int, error) {
 	today, _, err := fetchToday()
 	if err != nil {
 		log.Fatal(err)
@@ -132,7 +132,7 @@ func fetchRandom() (*APIResponse, int, error) {
 	return fetchComic(randID)
 }
 
-func fetchComic(num ...int) (*APIResponse, int, error) {
+func fetchComic(num ...int) (*apiResponse, int, error) {
 	var url string
 	if len(num) == 0 {
 		url = apiRequestToday
@@ -153,7 +153,7 @@ func fetchComic(num ...int) (*APIResponse, int, error) {
 		return nil, num[0], fmt.Errorf("HTTP request failed with status code %d", resp.StatusCode)
 	}
 
-	var data APIResponse
+	var data apiResponse
 	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
 		return nil, num[0], err
 	}
