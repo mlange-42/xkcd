@@ -1,6 +1,6 @@
-# [xkcd](https://xkcd.com) viewer and wallpaper changer
+# xkcd viewer and wallpaper changer
 
-Fetches comics from the xkcd webcomic series and either opens them
+Fetches comics from the [xkcd](https://xkcd.com) webcomic series and either opens them
 with the default image viewer or sets them as the desktop wallpaper.
 
 ## Installation
