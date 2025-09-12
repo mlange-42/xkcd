@@ -23,17 +23,17 @@ jobs:
       - name: Build
         run: |
           GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" .
-          chmod +x modo
+          chmod +x xkcd
       - name: Compress binaries
         run: |
-          tar -czf modo.tar.gz modo
+          tar -czf xkcd.tar.gz xkcd
         shell: bash
       - name: Upload binaries
         uses: svenstaro/upload-release-action@v2
         with:
           repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: modo.tar.gz
-          asset_name: modo-${{ env.RELEASE_VERSION }}-linux-amd64.tar.gz
+          file: xkcd.tar.gz
+          asset_name: xkcd-${{ env.RELEASE_VERSION }}-linux-amd64.tar.gz
           tag: ${{ github.ref }}
 
   build-windows:
@@ -55,14 +55,14 @@ jobs:
         run: GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" .
       - name: Compress binaries
         run: |
-          zip -r modo.zip modo.exe
+          zip -r xkcd.zip xkcd.exe
         shell: bash
       - name: Upload binaries
         uses: svenstaro/upload-release-action@v2
         with:
           repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: modo.zip
-          asset_name: modo-${{ env.RELEASE_VERSION }}-windows-amd64.zip
+          file: xkcd.zip
+          asset_name: xkcd-${{ env.RELEASE_VERSION }}-windows-amd64.zip
           tag: ${{ github.ref }}
 
   build-macos-arm64:
@@ -83,17 +83,17 @@ jobs:
       - name: Build
         run: |
           GOOS=darwin GOARCH=arm64 go build -ldflags="-s -w" .
-          chmod +x modo
+          chmod +x xkcd
       - name: Compress binaries
         run: |
-          zip -r modo.zip modo
+          zip -r xkcd.zip xkcd
         shell: bash
       - name: Upload binaries
         uses: svenstaro/upload-release-action@v2
         with:
           repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: modo.zip
-          asset_name: modo-${{ env.RELEASE_VERSION }}-macos-arm64.zip
+          file: xkcd.zip
+          asset_name: xkcd-${{ env.RELEASE_VERSION }}-macos-arm64.zip
           tag: ${{ github.ref }}
 
   build-macos-amd64:
@@ -114,15 +114,15 @@ jobs:
       - name: Build
         run: |
           GOOS=darwin GOARCH=amd64 go build -ldflags="-s -w" .
-          chmod +x modo
+          chmod +x xkcd
       - name: Compress binaries
         run: |
-          zip -r modo.zip modo
+          zip -r xkcd.zip xkcd
         shell: bash
       - name: Upload binaries
         uses: svenstaro/upload-release-action@v2
         with:
           repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: modo.zip
-          asset_name: modo-${{ env.RELEASE_VERSION }}-macos-amd64.zip
+          file: xkcd.zip
+          asset_name: xkcd-${{ env.RELEASE_VERSION }}-macos-amd64.zip
           tag: ${{ github.ref }}

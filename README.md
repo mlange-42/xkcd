@@ -2,6 +2,11 @@
 
 ## Installation
 
+Pre-compiled binaries for Linux, Windows and MacOS are available in the
+[Releases](https://github.com/mlange-42/xkcd/releases).
+
+Alternatively, install using [Go](https://go.dev):
+
 ```
 go install github.com/mlange-42/xkcd
 ```
