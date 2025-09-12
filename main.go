@@ -148,7 +148,7 @@ func fetchComic(num ...int) (*apiResponse, int, error) {
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusNotFound {
-		return nil, num[0], fmt.Errorf("Error 404: resource not found")
+		return nil, num[0], fmt.Errorf("error 404: resource not found")
 	} else if resp.StatusCode != http.StatusOK {
 		return nil, num[0], fmt.Errorf("HTTP request failed with status code %d", resp.StatusCode)
 	}
