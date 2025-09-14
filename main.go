@@ -3,10 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"image"
-	"image/color"
 	_ "image/jpeg"
-	"image/png"
 	"log"
 	"math/rand/v2"
 	"net/http"
@@ -16,7 +13,6 @@ import (
 
 	"github.com/alecthomas/kong"
 	"github.com/sarumaj/go-wallpaper"
-	"golang.org/x/image/draw"
 )
 
 var apiRequestID = "https://xkcd.com/%d/info.0.json"
@@ -72,14 +68,29 @@ func main() {
 	}
 	fmt.Printf("Fetched comic #%d: %s\n", comicID, comic.Title)
 
-	filePath, err := downloadImage(comic.Img, cli)
+	tmpFile, err := os.CreateTemp("", "*.png")
 	if err != nil {
+		fmt.Printf("Unable to create tempfile: %v\n", err)
+		return
+	}
+	defer tmpFile.Close()
+
+	downloader := downloader{
+		URL:       comic.Img,
+		Scale:     cli.Scale,
+		MaxWidth:  cli.MaxWidth,
+		MaxHeight: cli.MaxHeight,
+		Invert:    cli.Invert,
+		Target:    tmpFile,
+	}
+
+	if err = downloader.Download(); err != nil {
 		fmt.Printf("Error downloading image (ID: %d): %v\n", comicID, err)
 		return
 	}
 
 	if cli.Show {
-		if err = openImage(filePath); err != nil {
+		if err = openImage(tmpFile.Name()); err != nil {
 			fmt.Printf("Error opening image (ID: %d): %v\n", comicID, err)
 		}
 	}
@@ -88,7 +99,7 @@ func main() {
 			fmt.Printf("Error setting wallpaper mode (ID: %d): %v\n", comicID, err)
 			return
 		}
-		if err = wallpaper.SetFromFile(filePath); err != nil {
+		if err = wallpaper.SetFromFile(tmpFile.Name()); err != nil {
 			fmt.Printf("Error setting wallpaper (ID: %d): %v\n", comicID, err)
 			return
 		}
@@ -171,76 +182,6 @@ func fetchComic(num ...int) (*apiResponse, int, error) {
 	}
 
 	return &data, data.Num, nil
-}
-
-func downloadImage(url string, cli *cli) (string, error) {
-	resp, err := http.Get(url)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("failed to download image: status code %d", resp.StatusCode)
-	}
-
-	img, _, err := image.Decode(resp.Body)
-	if err != nil {
-		panic(err)
-	}
-
-	scale := cli.Scale
-	newHeight := img.Bounds().Dy() * scale / 100
-	if newHeight > cli.MaxHeight && cli.MaxHeight > 0 {
-		scale = cli.MaxHeight * 100 / img.Bounds().Dy()
-	}
-	newWidth := img.Bounds().Dx() * scale / 100
-	if newWidth > cli.MaxWidth && cli.MaxWidth > 0 {
-		scale = cli.MaxWidth * 100 / img.Bounds().Dx()
-	}
-
-	if scale != 100 {
-		newWidth := img.Bounds().Dx() * scale / 100
-		newHeight := img.Bounds().Dy() * scale / 100
-		newImg := image.NewRGBA(image.Rect(0, 0, newWidth, newHeight))
-		draw.CatmullRom.Scale(newImg, newImg.Bounds(), img, img.Bounds(), draw.Over, nil)
-		img = newImg
-	}
-
-	if cli.Invert {
-		img = invertImage(img)
-	}
-
-	tmpFile, err := os.CreateTemp("", "*.png")
-	if err != nil {
-		return "", err
-	}
-	defer tmpFile.Close()
-
-	err = png.Encode(tmpFile, img)
-	if err != nil {
-		return "", err
-	}
-
-	return tmpFile.Name(), nil
-}
-
-func invertImage(img image.Image) *image.RGBA {
-	bounds := img.Bounds()
-	inverted := image.NewRGBA(bounds)
-
-	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
-		for x := bounds.Min.X; x < bounds.Max.X; x++ {
-			r, g, b, a := img.At(x, y).RGBA()
-			inverted.Set(x, y, color.RGBA{
-				R: uint8(255 - r>>8),
-				G: uint8(255 - g>>8),
-				B: uint8(255 - b>>8),
-				A: uint8(a >> 8),
-			})
-		}
-	}
-	return inverted
 }
 
 func openImage(path string) error {
