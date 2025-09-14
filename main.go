@@ -24,9 +24,10 @@ var apiRequestToday = "https://xkcd.com/info.0.json"
 
 type cli struct {
 	Today     bool `help:"Fetch today's comic." short:"t" xor:"source"`
-	Random    bool `help:"Fetch a random comic (default if -t and -c are not set)." short:"r" xor:"source"`
+	Yesterday bool `help:"Fetch yesterday's comic." short:"y" xor:"source"`
+	Random    bool `help:"Fetch a random comic (default if -t, -y and -c are not set)." short:"r" xor:"source"`
 	Comic     int  `help:"Fetch a specific comic by ID." short:"c" xor:"source"`
-	Open      bool `help:"Open with the default viewer (default if -w is not set)." short:"o"`
+	Show      bool `help:"Show with the default viewer (default if -w is not set)." short:"s"`
 	Wallpaper bool `help:"Set the comic as the desktop wallpaper." short:"w"`
 	Invert    bool `help:"Invert the colors of the comic image." short:"i"`
 	Scale     int  `help:"Scale factor for the image in percent." short:"S" default:"100"`
@@ -58,10 +59,12 @@ func main() {
 
 	if cli.Comic != 0 {
 		comic, comicID, err = fetchComic(cli.Comic)
-	} else if cli.Random {
-		comic, comicID, err = fetchRandom()
-	} else {
+	} else if cli.Today {
 		comic, comicID, err = fetchToday()
+	} else if cli.Yesterday {
+		comic, comicID, err = fetchYesterday()
+	} else {
+		comic, comicID, err = fetchRandom()
 	}
 	if err != nil {
 		fmt.Printf("Error fetching comic (ID: %d): %v\n", comicID, err)
@@ -75,7 +78,7 @@ func main() {
 		return
 	}
 
-	if cli.Open {
+	if cli.Show {
 		if err = openImage(filePath); err != nil {
 			fmt.Printf("Error opening image (ID: %d): %v\n", comicID, err)
 		}
@@ -108,8 +111,8 @@ xkcd --wallpaper --today --invert -s 150 -W 1600 -H 900`),
 			Summary: true,
 		}))
 
-	if !cli.Open && !cli.Wallpaper {
-		cli.Open = true
+	if !cli.Show && !cli.Wallpaper {
+		cli.Show = true
 	}
 	if !cli.Today && !cli.Random && cli.Comic == 0 {
 		cli.Random = true
@@ -120,6 +123,15 @@ xkcd --wallpaper --today --invert -s 150 -W 1600 -H 900`),
 
 func fetchToday() (*apiResponse, int, error) {
 	return fetchComic()
+}
+
+func fetchYesterday() (*apiResponse, int, error) {
+	today, _, err := fetchToday()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	return fetchComic(today.Num - 1)
 }
 
 func fetchRandom() (*apiResponse, int, error) {
