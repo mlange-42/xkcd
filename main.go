@@ -1,15 +1,9 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	_ "image/jpeg"
-	"log"
-	"math/rand/v2"
-	"net/http"
 	"os"
-	"os/exec"
-	"runtime"
 
 	"github.com/alecthomas/kong"
 	"github.com/sarumaj/go-wallpaper"
@@ -29,21 +23,6 @@ type cli struct {
 	Scale     int  `help:"Scale factor for the image in percent." short:"S" default:"100"`
 	MaxWidth  int  `help:"Maximum width of the image in pixels." short:"W" default:"0"`
 	MaxHeight int  `help:"Maximum height of the image in pixels." short:"H" default:"0"`
-}
-
-// apiResponse represents the structure of the JSON response from the XKCD API.
-type apiResponse struct {
-	Num        int    `json:"num"`
-	Year       string `json:"year"`
-	Month      string `json:"month"`
-	Day        string `json:"day"`
-	Img        string `json:"img"`
-	Title      string `json:"title"`
-	SafeTitle  string `json:"safe_title"`
-	Alt        string `json:"alt"`
-	Transcript string `json:"transcript"`
-	Link       string `json:"link"`
-	News       string `json:"news"`
 }
 
 func main() {
@@ -130,73 +109,4 @@ xkcd --wallpaper --today --invert -s 150 -W 1600 -H 900`),
 	}
 
 	return &cli
-}
-
-func fetchToday() (*apiResponse, int, error) {
-	return fetchComic()
-}
-
-func fetchYesterday() (*apiResponse, int, error) {
-	today, _, err := fetchToday()
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	return fetchComic(today.Num - 1)
-}
-
-func fetchRandom() (*apiResponse, int, error) {
-	today, _, err := fetchToday()
-	if err != nil {
-		log.Fatal(err)
-	}
-	randID := rand.IntN(today.Num) + 1
-
-	return fetchComic(randID)
-}
-
-func fetchComic(num ...int) (*apiResponse, int, error) {
-	var url string
-	if len(num) == 0 {
-		url = apiRequestToday
-		num = []int{-1}
-	} else {
-		url = fmt.Sprintf(apiRequestID, num[0])
-	}
-
-	resp, err := http.Get(url)
-	if err != nil {
-		return nil, num[0], err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode == http.StatusNotFound {
-		return nil, num[0], fmt.Errorf("error 404: resource not found")
-	} else if resp.StatusCode != http.StatusOK {
-		return nil, num[0], fmt.Errorf("HTTP request failed with status code %d", resp.StatusCode)
-	}
-
-	var data apiResponse
-	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
-		return nil, num[0], err
-	}
-
-	return &data, data.Num, nil
-}
-
-func openImage(path string) error {
-	var cmd *exec.Cmd
-
-	switch runtime.GOOS {
-	case "windows":
-		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", path)
-	case "darwin":
-		cmd = exec.Command("open", path)
-	case "linux":
-		cmd = exec.Command("xdg-open", path)
-	default:
-		return fmt.Errorf("unsupported platform")
-	}
-
-	return cmd.Start()
 }
