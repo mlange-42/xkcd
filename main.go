@@ -47,29 +47,14 @@ func main() {
 	}
 	fmt.Printf("Fetched comic #%d: %s\n", comicID, comic.Title)
 
-	tmpFile, err := os.CreateTemp("", "*.png")
+	file, err := download(cli, comic.Img)
 	if err != nil {
-		fmt.Printf("Unable to create tempfile: %v\n", err)
-		return
-	}
-	defer tmpFile.Close()
-
-	downloader := downloader{
-		URL:       comic.Img,
-		Scale:     cli.Scale,
-		MaxWidth:  cli.MaxWidth,
-		MaxHeight: cli.MaxHeight,
-		Invert:    cli.Invert,
-		Target:    tmpFile,
-	}
-
-	if err = downloader.Download(); err != nil {
-		fmt.Printf("Error downloading image (ID: %d): %v\n", comicID, err)
+		fmt.Printf("Unable to download comic: %v\n", err)
 		return
 	}
 
 	if cli.Show {
-		if err = openImage(tmpFile.Name()); err != nil {
+		if err = openImage(file); err != nil {
 			fmt.Printf("Error opening image (ID: %d): %v\n", comicID, err)
 		}
 	}
@@ -78,7 +63,7 @@ func main() {
 			fmt.Printf("Error setting wallpaper mode (ID: %d): %v\n", comicID, err)
 			return
 		}
-		if err = wallpaper.SetFromFile(tmpFile.Name()); err != nil {
+		if err = wallpaper.SetFromFile(file); err != nil {
 			fmt.Printf("Error setting wallpaper (ID: %d): %v\n", comicID, err)
 			return
 		}
@@ -109,4 +94,27 @@ xkcd --wallpaper --today --invert -s 150 -W 1600 -H 900`),
 	}
 
 	return &cli
+}
+
+func download(cli *cli, url string) (string, error) {
+	tmpFile, err := os.CreateTemp("", "*.png")
+	if err != nil {
+		return "", err
+	}
+	defer tmpFile.Close()
+
+	downloader := downloader{
+		URL:       url,
+		Scale:     cli.Scale,
+		MaxWidth:  cli.MaxWidth,
+		MaxHeight: cli.MaxHeight,
+		Invert:    cli.Invert,
+		Target:    tmpFile,
+	}
+
+	if err = downloader.Download(); err != nil {
+		return "", err
+	}
+
+	return tmpFile.Name(), nil
 }
