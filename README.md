@@ -35,5 +35,5 @@ xkcd --wallpaper --today --invert
 Same as above, with slightly scaled up image and limits for the maximum size:
 
 ```
-xkcd --wallpaper --today --invert -s 150 -W 1600 -H 900
+xkcd --wallpaper --today --invert -S 150 -W 1600 -H 900
 ```
